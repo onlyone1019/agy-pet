@@ -34,9 +34,11 @@ if ($ScriptDir -and (Test-Path (Join-Path $ScriptDir "plugin.json"))) {
 
   Copy-Item (Join-Path $ScriptDir "plugin.json"), (Join-Path $ScriptDir "hooks.json"), (Join-Path $ScriptDir "README.md"), (Join-Path $ScriptDir "LICENSE") $PluginDir
   if (Test-Path (Join-Path $ScriptDir "assets")) { Copy-Item -Recurse (Join-Path $ScriptDir "assets") $PluginDir }
-  Copy-Item (Join-Path $ScriptDir "bin\pet-hook.mjs"), (Join-Path $ScriptDir "bin\pet-ctl.mjs") (Join-Path $PluginDir "bin")
+  if (Test-Path (Join-Path $ScriptDir "default-pets")) { Copy-Item -Recurse (Join-Path $ScriptDir "default-pets") $PluginDir }
+  Copy-Item (Join-Path $ScriptDir "bin\pet-hook.mjs"), (Join-Path $ScriptDir "bin\pet-ctl.mjs"), (Join-Path $ScriptDir "bin\validate-pet.mjs") (Join-Path $PluginDir "bin")
   Copy-Item -Recurse (Join-Path $ScriptDir "sidecars\pet-panel") (Join-Path $PluginDir "sidecars")
   Copy-Item -Recurse (Join-Path $ScriptDir "skills\agy-pet") (Join-Path $PluginDir "skills")
+  if (Test-Path (Join-Path $ScriptDir "skills\hatch-pet")) { Copy-Item -Recurse (Join-Path $ScriptDir "skills\hatch-pet") (Join-Path $PluginDir "skills") }
 
   $Prebuilt = Join-Path $ScriptDir "bin\desktop-pet-win32-x64.exe"
   $Built    = Join-Path $ScriptDir "tauri-pet\target\release\desktop-pet.exe"
@@ -70,6 +72,11 @@ if ($ScriptDir -and (Test-Path (Join-Path $ScriptDir "plugin.json"))) {
   } finally {
     Remove-Item -Force $TmpZip -ErrorAction SilentlyContinue
   }
+}
+
+$DefaultPetSrc = Join-Path $PluginDir "default-pets\agy-spark"
+if ((Test-Path $DefaultPetSrc) -and ((Get-ChildItem $PetsDir -Force | Measure-Object).Count -eq 0)) {
+  Copy-Item -Recurse $DefaultPetSrc (Join-Path $PetsDir "agy-spark")
 }
 
 Write-Host ""

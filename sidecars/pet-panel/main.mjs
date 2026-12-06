@@ -34,6 +34,14 @@ const HEARTBEAT_FILE = join(RUN_DIR, 'sidecar.hb');
 mkdirSync(PETS_DIR, { recursive: true });
 mkdirSync(CMDS_DIR, { recursive: true, mode: 0o700 });
 
+// Auto-provision built-in default mascot (agy-spark) if user's pets directory is empty
+try {
+  const defaultPetSrc = join(PLUGIN_DIR, 'default-pets', 'agy-spark');
+  if (existsSync(defaultPetSrc) && readdirSync(PETS_DIR).filter(n => !n.startsWith('.')).length === 0) {
+    cpSync(defaultPetSrc, join(PETS_DIR, 'agy-spark'), { recursive: true });
+  }
+} catch {}
+
 function sleepSync(ms) {
   try {
     Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);

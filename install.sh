@@ -34,9 +34,11 @@ if [ -n "$SCRIPT_DIR" ] && [ -f "$SCRIPT_DIR/plugin.json" ]; then
   mkdir -p "$PLUGIN_DIR/bin" "$PLUGIN_DIR/sidecars" "$PLUGIN_DIR/skills"
   cp "$SCRIPT_DIR/plugin.json" "$SCRIPT_DIR/hooks.json" "$SCRIPT_DIR/README.md" "$SCRIPT_DIR/LICENSE" "$PLUGIN_DIR/"
   [ -d "$SCRIPT_DIR/assets" ] && cp -r "$SCRIPT_DIR/assets" "$PLUGIN_DIR/"
-  cp "$SCRIPT_DIR/bin/pet-hook.mjs" "$SCRIPT_DIR/bin/pet-ctl.mjs" "$PLUGIN_DIR/bin/"
+  [ -d "$SCRIPT_DIR/default-pets" ] && cp -r "$SCRIPT_DIR/default-pets" "$PLUGIN_DIR/"
+  cp "$SCRIPT_DIR/bin/pet-hook.mjs" "$SCRIPT_DIR/bin/pet-ctl.mjs" "$SCRIPT_DIR/bin/validate-pet.mjs" "$PLUGIN_DIR/bin/"
   cp -r "$SCRIPT_DIR/sidecars/pet-panel" "$PLUGIN_DIR/sidecars/"
   cp -r "$SCRIPT_DIR/skills/agy-pet" "$PLUGIN_DIR/skills/"
+  [ -d "$SCRIPT_DIR/skills/hatch-pet" ] && cp -r "$SCRIPT_DIR/skills/hatch-pet" "$PLUGIN_DIR/skills/"
 
   BIN_NAME="desktop-pet-${OS}-${ARCH}"
   if [ -f "$SCRIPT_DIR/bin/$BIN_NAME" ]; then
@@ -85,6 +87,11 @@ else
   curl -fsSL "$URL" -o "$TMP_DIR/$ASSET"
   rm -rf "$PLUGIN_DIR"
   tar -xzf "$TMP_DIR/$ASSET" -C "$HOME/.gemini/config/plugins"
+fi
+
+# Provision default mascot pet if ~/.antigravity/pets/ has no pets yet (covers both local & remote installs)
+if [ -d "$PLUGIN_DIR/default-pets/agy-spark" ] && [ -z "$(ls -A "$PETS_DIR" 2>/dev/null)" ]; then
+  cp -r "$PLUGIN_DIR/default-pets/agy-spark" "$PETS_DIR/agy-spark"
 fi
 
 echo ""

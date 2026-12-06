@@ -239,6 +239,10 @@ fn sidecar_heartbeat_file() -> PathBuf {
     run_dir().join("sidecar.hb")
 }
 
+fn instance_lock_file() -> PathBuf {
+    run_dir().join("pet.lock")
+}
+
 fn file_mtime_nanos(path: &PathBuf) -> u128 {
     fs::metadata(path)
         .and_then(|m| m.modified())
@@ -524,11 +528,25 @@ async fn record_native_voice() -> Result<String, String> {
             if !app_bundle.exists() {
                 return Err("VOICE_APP_MISSING".to_string());
             }
-            let result_file = run_dir().join("voice-result.json");
+            let unique_name = format!(
+                "voice-result-{}-{}.json",
+                std::process::id(),
+                SystemTime::now()
+                    .duration_since(UNIX_EPOCH)
+                    .map(|d| d.as_nanos())
+                    .unwrap_or(0)
+            );
+            let result_file = run_dir().join(unique_name);
             let _ = fs::remove_file(&result_file);
 
             let status = std::process::Command::new("open")
-                .args(["-W", "-n", &app_bundle.to_string_lossy()])
+                .args([
+                    "-W",
+                    "-n",
+                    &app_bundle.to_string_lossy(),
+                    "--args",
+                    &result_file.to_string_lossy(),
+                ])
                 .status()
                 .map_err(|e| e.to_string())?;
             if !status.success() {
@@ -762,6 +780,23 @@ fn is_pos_on_any_monitor(app: &tauri::App, x: i32, y: i32) -> bool {
 
 fn main() {
     ensure_private_run_dirs();
+
+    // OS-level cross-platform single-instance lock (auto-released by kernel even on SIGKILL)
+    let _instance_lock = match fs::OpenOptions::new()
+        .create(true)
+        .read(true)
+        .write(true)
+        .open(instance_lock_file())
+    {
+        Ok(file) => {
+            if file.try_lock().is_err() {
+                return;
+            }
+            Some(file)
+        }
+        Err(_) => None,
+    };
+
     let _ = fs::write(pid_file(), format!("{}\n", std::process::id()));
     let init_config_mtime = file_mtime_nanos(&config_file());
     let init_state_mtime = file_mtime_nanos(&state_file());

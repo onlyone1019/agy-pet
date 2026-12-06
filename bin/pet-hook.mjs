@@ -145,7 +145,7 @@ async function isSubagentConversation(convId, safeConvId) {
   if (!lsAddr || !csrf) return false;
 
   try {
-    const base = lsAddr.startsWith('http') ? lsAddr : `http://${lsAddr}`;
+    const base = (lsAddr.startsWith('http') ? lsAddr : `http://${lsAddr}`).replace(/\/+$/, '');
     const res = await fetch(`${base}/product.v1.ConversationService/GetConversation`, {
       method: 'POST',
       headers: {
@@ -176,6 +176,9 @@ if (state) {
 
     if (await isSubagentConversation(convId, safeConvId)) {
       try { rmSync(taskFile, { force: true }); } catch {}
+      if (event === 'stop') {
+        try { rmSync(join(ROLE_DIR, safeConvId), { force: true }); } catch {}
+      }
       process.stdout.write('{}\n');
       process.exit(0);
     }
@@ -202,6 +205,9 @@ if (state) {
 
     if (event === 'stop' || state === 'idle' || state === 'jump') {
       try { rmSync(taskFile, { force: true }); } catch {}
+      if (event === 'stop') {
+        try { rmSync(join(ROLE_DIR, safeConvId), { force: true }); } catch {}
+      }
     } else if (state === 'waiting' || state === 'running' || state === 'review') {
       atomicWriteJson(taskFile, { id: convId, state, title, detail, lastTool, lastToolTs, ts: nowSec });
     }

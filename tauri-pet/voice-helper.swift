@@ -12,6 +12,11 @@ struct VoiceResult: Codable {
 }
 
 func resultFileURL() -> URL {
+    if CommandLine.arguments.count > 1 && !CommandLine.arguments[1].isEmpty {
+        let custom = URL(fileURLWithPath: CommandLine.arguments[1])
+        try? FileManager.default.createDirectory(at: custom.deletingLastPathComponent(), withIntermediateDirectories: true)
+        return custom
+    }
     let home = FileManager.default.homeDirectoryForCurrentUser
     let runDir = home.appendingPathComponent(".antigravity/run", isDirectory: true)
     try? FileManager.default.createDirectory(at: runDir, withIntermediateDirectories: true)

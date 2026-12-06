@@ -19,21 +19,18 @@ jobs:
             target: aarch64-apple-darwin
             swift_target: arm64-apple-macos11.0
             bin_name: desktop-pet-darwin-arm64
-            voice_bin: voice-helper-darwin-arm64
             asset_name: agy-pet-darwin-arm64.tar.gz
             archive: tar
           - os: macos-latest
             target: x86_64-apple-darwin
             swift_target: x86_64-apple-macos11.0
             bin_name: desktop-pet-darwin-x64
-            voice_bin: voice-helper-darwin-x64
             asset_name: agy-pet-darwin-x64.tar.gz
             archive: tar
           - os: windows-latest
             target: x86_64-pc-windows-msvc
             swift_target: ''
             bin_name: desktop-pet-win32-x64.exe
-            voice_bin: ''
             asset_name: agy-pet-win32-x64.zip
             archive: zip
 
@@ -59,7 +56,8 @@ jobs:
           mkdir -p dist/agy-pet/bin dist/agy-pet/sidecars dist/agy-pet/skills
           cp plugin.json hooks.json README.md LICENSE dist/agy-pet/
           cp -r assets dist/agy-pet/
-          cp bin/pet-hook.mjs bin/pet-ctl.mjs dist/agy-pet/bin/
+          cp -r default-pets dist/agy-pet/
+          cp bin/pet-hook.mjs bin/pet-ctl.mjs bin/validate-pet.mjs dist/agy-pet/bin/
           cp tauri-pet/target/${{ matrix.target }}/release/desktop-pet dist/agy-pet/bin/${{ matrix.bin_name }}
           chmod +x dist/agy-pet/bin/${{ matrix.bin_name }}
           mkdir -p dist/agy-pet/bin/AgyPetVoice.app/Contents/MacOS
@@ -70,7 +68,7 @@ jobs:
           chmod +x dist/agy-pet/bin/AgyPetVoice.app/Contents/MacOS/AgyPetVoice
           codesign --force --deep --sign - dist/agy-pet/bin/AgyPetVoice.app
           cp -r sidecars/pet-panel dist/agy-pet/sidecars/
-          cp -r skills/agy-pet dist/agy-pet/skills/
+          cp -r skills/agy-pet skills/hatch-pet dist/agy-pet/skills/
           tar -czf "${{ matrix.asset_name }}" -C dist agy-pet
 
       - name: Package plugin (Windows)
@@ -80,10 +78,11 @@ jobs:
           New-Item -ItemType Directory -Force -Path dist/agy-pet/bin, dist/agy-pet/sidecars, dist/agy-pet/skills | Out-Null
           Copy-Item plugin.json, hooks.json, README.md, LICENSE dist/agy-pet/
           Copy-Item -Recurse assets dist/agy-pet/
-          Copy-Item bin/pet-hook.mjs, bin/pet-ctl.mjs dist/agy-pet/bin/
+          Copy-Item -Recurse default-pets dist/agy-pet/
+          Copy-Item bin/pet-hook.mjs, bin/pet-ctl.mjs, bin/validate-pet.mjs dist/agy-pet/bin/
           Copy-Item "tauri-pet/target/${{ matrix.target }}/release/desktop-pet.exe" "dist/agy-pet/bin/${{ matrix.bin_name }}"
           Copy-Item -Recurse sidecars/pet-panel dist/agy-pet/sidecars/
-          Copy-Item -Recurse skills/agy-pet dist/agy-pet/skills/
+          Copy-Item -Recurse skills/agy-pet, skills/hatch-pet dist/agy-pet/skills/
           Compress-Archive -Path dist/agy-pet -DestinationPath "${{ matrix.asset_name }}" -Force
 
       - name: Upload artifact
