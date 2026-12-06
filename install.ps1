@@ -1,7 +1,7 @@
 # Agy Pet installer for Windows (PowerShell)
 # Usage:
 #   Local clone:  .\install.ps1
-#   Remote:       $env:AGY_PET_REPO="<owner>/agy-pet"; irm https://raw.githubusercontent.com/<owner>/agy-pet/main/install.ps1 | iex
+#   Remote:       irm https://raw.githubusercontent.com/onlyone1019/agy-pet/main/install.ps1 | iex
 
 $ErrorActionPreference = "Stop"
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
@@ -57,10 +57,7 @@ if ($ScriptDir -and (Test-Path (Join-Path $ScriptDir "plugin.json"))) {
     Write-Warning "No prebuilt desktop-pet-win32-x64.exe found and cargo is not installed."
   }
 } else {
-  $Repo = $env:AGY_PET_REPO
-  if (-not $Repo) {
-    throw "Set `$env:AGY_PET_REPO='<owner>/agy-pet' for remote installation."
-  }
+  $Repo = if ($env:AGY_PET_REPO) { $env:AGY_PET_REPO } else { "onlyone1019/agy-pet" }
   $Asset = "agy-pet-win32-x64.zip"
   $Url   = "https://github.com/$Repo/releases/latest/download/$Asset"
   $TmpZip = Join-Path $env:TEMP ("agy-pet-" + [Guid]::NewGuid().ToString("N") + ".zip")

@@ -2,7 +2,7 @@
 # Agy Pet installer for macOS & Linux
 # Usage:
 #   Local clone:  ./install.sh
-#   Remote:       AGY_PET_REPO="<owner>/agy-pet" curl -fsSL https://raw.githubusercontent.com/<owner>/agy-pet/main/install.sh | sh
+#   Remote:       curl -fsSL https://raw.githubusercontent.com/onlyone1019/agy-pet/main/install.sh | sh
 
 set -e
 
@@ -74,11 +74,7 @@ else
     echo "Prebuilt remote tarballs are currently published for macOS and Windows. On Linux, clone the repo and run ./install.sh with Rust/Cargo installed." >&2
     exit 1
   fi
-  REPO="${AGY_PET_REPO:-}"
-  if [ -z "$REPO" ]; then
-    echo "Error: Set AGY_PET_REPO=<owner>/agy-pet for remote installation." >&2
-    exit 1
-  fi
+  REPO="${AGY_PET_REPO:-onlyone1019/agy-pet}"
   ASSET="agy-pet-${OS}-${ARCH}.tar.gz"
   URL="https://github.com/${REPO}/releases/latest/download/${ASSET}"
   TMP_DIR="$(mktemp -d)"

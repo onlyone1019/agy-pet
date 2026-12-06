@@ -48,12 +48,11 @@
 
 **macOS (Apple Silicon / Intel)**
 ```bash
-AGY_PET_REPO="onlyone1019/agy-pet" curl -fsSL https://raw.githubusercontent.com/onlyone1019/agy-pet/main/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/onlyone1019/agy-pet/main/install.sh | sh
 ```
 
 **Windows (PowerShell)**
 ```powershell
-$env:AGY_PET_REPO="onlyone1019/agy-pet"
 irm https://raw.githubusercontent.com/onlyone1019/agy-pet/main/install.ps1 | iex
 ```
 
