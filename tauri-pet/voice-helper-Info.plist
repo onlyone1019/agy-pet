@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>CFBundleIdentifier</key>
+  <string>com.antigravity.agy-pet.voice-helper</string>
+  <key>CFBundleName</key>
+  <string>Agy Pet Voice Helper</string>
+  <key>NSMicrophoneUsageDescription</key>
+  <string>Agy Pet 需要使用麦克风来录制语音并为您开启新的 Antigravity 对话。</string>
+  <key>NSSpeechRecognitionUsageDescription</key>
+  <string>Agy Pet 需要使用语音识别将您的口述内容转为文字以发送给 Antigravity。</string>
+</dict>
+</plist>

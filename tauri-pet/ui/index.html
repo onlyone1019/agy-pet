@@ -1,0 +1,1033 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Agy Pet</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --hud-bg: rgba(255, 255, 255, 0.95);
+      --hud-border: rgba(15, 23, 42, 0.09);
+      --hud-divider: rgba(15, 23, 42, 0.1);
+      --hud-ink: #111318;
+      --hud-muted: #6b7280;
+      --hud-hover: rgba(15, 23, 42, 0.06);
+      --hud-shadow: 0 6px 20px rgba(15, 23, 42, 0.12), 0 1px 3px rgba(15, 23, 42, 0.06);
+      --wave-active: #10b981;
+      --voice-rec: #ef4444;
+      --send-bg: #18181b;
+      --send-ink: #ffffff;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --hud-bg: rgba(26, 29, 36, 0.94);
+        --hud-border: rgba(255, 255, 255, 0.12);
+        --hud-divider: rgba(255, 255, 255, 0.12);
+        --hud-ink: #f3f4f6;
+        --hud-muted: #9ca3af;
+        --hud-hover: rgba(255, 255, 255, 0.09);
+        --hud-shadow: 0 8px 24px rgba(0, 0, 0, 0.42), 0 1px 3px rgba(0, 0, 0, 0.25);
+        --wave-active: #34d399;
+        --voice-rec: #f87171;
+        --send-bg: #f4f4f5;
+        --send-ink: #111318;
+      }
+    }
+
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: transparent !important;
+      user-select: none;
+      -webkit-user-select: none;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Segoe UI", sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    #root {
+      width: 100%;
+      height: 100%;
+      padding: 4px 10px 10px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 0;
+      transition: opacity 0.16s ease;
+    }
+
+    #petStage {
+      position: relative;
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+      cursor: grab;
+      z-index: 2;
+      margin-bottom: -6px;
+    }
+    #petStage:active { cursor: grabbing; }
+
+    #petCanvas { display: block; }
+
+    .dock-pill {
+      display: inline-flex;
+      align-items: center;
+      height: 36px;
+      padding: 0 4px;
+      border-radius: 999px;
+      background: var(--hud-bg);
+      border: 1px solid var(--hud-border);
+      box-shadow: var(--hud-shadow);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      z-index: 3;
+    }
+    .dock-btn {
+      appearance: none;
+      border: none;
+      background: transparent;
+      color: var(--hud-ink);
+      width: 34px;
+      height: 28px;
+      border-radius: 999px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: background 0.14s ease, transform 0.12s ease, color 0.14s ease;
+    }
+    .dock-btn:hover { background: var(--hud-hover); }
+    .dock-btn:active { transform: scale(0.94); }
+    .dock-btn svg { width: 16px; height: 16px; }
+    .dock-sep {
+      width: 1px;
+      height: 16px;
+      background: var(--hud-divider);
+      margin: 0 2px;
+    }
+
+    .wave-bars {
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+      height: 14px;
+    }
+    .wave-bars span {
+      display: block;
+      width: 2px;
+      border-radius: 999px;
+      background: currentColor;
+      transition: height 0.2s ease, background-color 0.2s ease;
+    }
+    .wave-bars span:nth-child(1) { height: 5px; }
+    .wave-bars span:nth-child(2) { height: 12px; }
+    .wave-bars span:nth-child(3) { height: 8px; }
+    .wave-bars span:nth-child(4) { height: 5px; }
+    .dock-btn.busy { color: var(--wave-active); }
+    .dock-btn.listening { color: var(--voice-rec); }
+    .dock-btn.busy .wave-bars span,
+    .dock-btn.listening .wave-bars span { animation: wavePulse 0.85s ease-in-out infinite; }
+    .dock-btn.busy .wave-bars span:nth-child(2),
+    .dock-btn.listening .wave-bars span:nth-child(2) { animation-delay: 0.15s; }
+    .dock-btn.busy .wave-bars span:nth-child(3),
+    .dock-btn.listening .wave-bars span:nth-child(3) { animation-delay: 0.3s; }
+    .dock-btn.busy .wave-bars span:nth-child(4),
+    .dock-btn.listening .wave-bars span:nth-child(4) { animation-delay: 0.45s; }
+    @keyframes wavePulse {
+      0%, 100% { transform: scaleY(0.42); }
+      50% { transform: scaleY(1.18); }
+    }
+
+    #chevronIcon { transition: transform 0.2s ease; }
+    .collapsed #chevronIcon { transform: rotate(180deg); }
+
+    .composer-box {
+      width: 100%;
+      max-width: 296px;
+      margin-top: 8px;
+      padding: 6px 6px 6px 14px;
+      border-radius: 999px;
+      background: var(--hud-bg);
+      border: 1px solid var(--hud-border);
+      box-shadow: var(--hud-shadow);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .composer-box.hidden { display: none; }
+    .composer-box.listening { border-color: rgba(239, 68, 68, 0.45); }
+    .composer-input {
+      flex: 1;
+      min-width: 0;
+      border: none;
+      outline: none;
+      background: transparent;
+      color: var(--hud-ink);
+      font-size: 12.5px;
+      line-height: 1.4;
+      user-select: text;
+      -webkit-user-select: text;
+    }
+    .composer-input::placeholder { color: var(--hud-muted); }
+    .send-btn {
+      appearance: none;
+      border: none;
+      width: 26px;
+      height: 26px;
+      border-radius: 50%;
+      background: var(--send-bg);
+      color: var(--send-ink);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: transform 0.12s ease, opacity 0.14s ease;
+    }
+    .send-btn:hover { opacity: 0.88; }
+    .send-btn:active { transform: scale(0.92); }
+    .send-btn svg { width: 13px; height: 13px; }
+
+    /* Multi-session stacked live task cards */
+    .task-stack {
+      width: 100%;
+      max-width: 296px;
+      margin-top: 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .task-stack.hidden { display: none; }
+    .task-card {
+      width: 100%;
+      padding: 10px 16px;
+      border-radius: 22px;
+      background: var(--hud-bg);
+      border: 1px solid var(--hud-border);
+      box-shadow: var(--hud-shadow);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      cursor: pointer;
+      transition: transform 0.16s ease;
+    }
+    .task-card:hover { transform: translateY(-0.5px); }
+    .task-title-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .live-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--wave-active);
+      flex-shrink: 0;
+    }
+    .task-title {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--hud-ink);
+      line-height: 1.35;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .task-detail {
+      margin-top: 2px;
+      font-size: 12px;
+      color: var(--hud-muted);
+      line-height: 1.35;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+  </style>
+</head>
+<body>
+  <div id="root">
+    <div id="petStage">
+      <canvas id="petCanvas"></canvas>
+    </div>
+
+    <div class="dock-pill" id="dockPill">
+      <button class="dock-btn" id="composeBtn" title="快捷输入开新会话">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 20h9"/>
+          <path d="M16.5 3.5a2.12 2.12 0 1 1 3 3L7 19l-4 1 1-4Z"/>
+        </svg>
+      </button>
+      <span class="dock-sep"></span>
+      <button class="dock-btn" id="voiceBtn" title="语音提问开新会话">
+        <span class="wave-bars"><span></span><span></span><span></span><span></span></span>
+      </button>
+      <span class="dock-sep"></span>
+      <button class="dock-btn" id="toggleCardBtn" title="展开 / 收起任务卡片">
+        <svg id="chevronIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="m6 9 6 6 6-6"/>
+        </svg>
+      </button>
+    </div>
+
+    <div class="composer-box hidden" id="composerBox">
+      <input id="composerInput" class="composer-input" type="text" placeholder="输入指令，回车开新会话…" autocomplete="off" />
+      <button class="send-btn" id="sendBtn" title="发送并开启新会话">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 19V5"/>
+          <path d="m5 12 7-7 7 7"/>
+        </svg>
+      </button>
+    </div>
+
+    <div class="task-stack hidden" id="taskStack"></div>
+  </div>
+
+  <script>
+    (function () {
+      const { invoke } = window.__TAURI__.core;
+      const appWindow = window.__TAURI__.window.getCurrentWindow();
+
+      const ROW_INDEX = {
+        idle: 0,
+        runRight: 1,
+        runLeft: 2,
+        wave: 3,
+        jump: 4,
+        failed: 5,
+        waiting: 6,
+        running: 7,
+        review: 8
+      };
+
+      const rootEl = document.getElementById('root');
+      const petStage = document.getElementById('petStage');
+      const canvas = document.getElementById('petCanvas');
+      const ctx = canvas.getContext('2d');
+      const voiceBtn = document.getElementById('voiceBtn');
+      const dockPill = document.getElementById('dockPill');
+      const composerBox = document.getElementById('composerBox');
+      const composerInput = document.getElementById('composerInput');
+      const sendBtn = document.getElementById('sendBtn');
+      const taskStack = document.getElementById('taskStack');
+
+      let config = {
+        enabled: true,
+        selectedPetId: null,
+        scale: 0.75,
+        opacity: 1.0,
+        autoPatrol: false,
+        mouseLook: true,
+        showBubble: true
+      };
+      let pets = [];
+      let currentPet = null;
+
+      let activeTasks = []; // [{ id, state, title, detail, ts }]
+      let fallbackTask = { title: 'Agy Pet 已就绪', detail: '等待 Antigravity 任务指令…' };
+
+      let cardExpanded = false;
+      let composerOpen = false;
+      let manualPinned = false;
+      let autoCollapseTimer = null;
+
+      let isListening = false;
+      let webRecognition = null;
+      let voiceSessionId = 0;
+      let isPollingIpc = false;
+      let isPollingPointer = false;
+      let moveSaveTimer = null;
+
+      let sheetImg = null;
+      let cellW = 192;
+      let cellH = 208;
+      let totalRows = 11;
+      let rowFrameCounts = [6, 8, 8, 4, 5, 8, 6, 6, 6, 8, 8];
+
+      let animState = 'idle';
+      let frameIdx = 0;
+      let loopsRemaining = null;
+      let stateExpiresAt = 0;
+
+      // Mouse look override
+      let lookOverride = null; // { row, col } | null
+
+      // Patrol state (OFF by default)
+      let patrolTargetX = null;
+      let patrolCurX = 0;
+      let patrolCurY = 0;
+      let patrolScaleFactor = 1;
+      let nextPatrolAt = Date.now() + 8000;
+
+      let pointerDownPos = null;
+      let didDrag = false;
+      let isDraggingNow = false;
+
+      const isMac = navigator.platform.toLowerCase().includes('mac');
+
+      function cancelAutoCollapse() {
+        clearTimeout(autoCollapseTimer);
+        autoCollapseTimer = null;
+      }
+
+      function expandCardForTask() {
+        cancelAutoCollapse();
+        if (!cardExpanded) {
+          cardExpanded = true;
+          applyVisualConfig();
+        }
+      }
+
+      function collapseCardNow() {
+        cancelAutoCollapse();
+        if (!manualPinned && cardExpanded) {
+          cardExpanded = false;
+          applyVisualConfig();
+        }
+      }
+
+      function scheduleAutoCollapse(ms = 3000) {
+        cancelAutoCollapse();
+        autoCollapseTimer = setTimeout(() => {
+          if (!manualPinned && cardExpanded) {
+            cardExpanded = false;
+            applyVisualConfig();
+          }
+        }, ms);
+      }
+
+      function renderTaskStack() {
+        const items = activeTasks.length > 0 ? activeTasks : [fallbackTask];
+        taskStack.innerHTML = '';
+        for (const t of items) {
+          const card = document.createElement('div');
+          card.className = 'task-card';
+          card.title = '点击唤起 Antigravity';
+          const titleRow = document.createElement('div');
+          titleRow.className = 'task-title-row';
+          if (activeTasks.length > 1) {
+            const dot = document.createElement('span');
+            dot.className = 'live-dot';
+            titleRow.appendChild(dot);
+          }
+          const titleEl = document.createElement('div');
+          titleEl.className = 'task-title';
+          titleEl.textContent = t.title || 'Antigravity 对话';
+          titleRow.appendChild(titleEl);
+
+          const detailEl = document.createElement('div');
+          detailEl.className = 'task-detail';
+          detailEl.textContent = t.detail || '';
+
+          card.append(titleRow, detailEl);
+          card.addEventListener('click', () => {
+            invoke('focus_antigravity').catch(() => {});
+          });
+          taskStack.appendChild(card);
+        }
+      }
+
+      function setFallbackCard(title, detail) {
+        fallbackTask = {
+          title: title || fallbackTask.title,
+          detail: detail !== undefined ? detail : fallbackTask.detail
+        };
+        renderTaskStack();
+      }
+
+      function updateBusyVisual() {
+        const busy = activeTasks.length > 0 || animState === 'waiting' || animState === 'running' || animState === 'review';
+        voiceBtn.classList.toggle('busy', busy && !isListening);
+        voiceBtn.classList.toggle('listening', isListening);
+        composerBox.classList.toggle('listening', isListening);
+      }
+
+      function applyVisualConfig() {
+        rootEl.style.opacity = String(Math.max(0.2, Math.min(1.0, config.opacity ?? 1.0)));
+        const showStack = !composerOpen && (config.showBubble !== false) && cardExpanded;
+        composerBox.classList.toggle('hidden', !composerOpen);
+        taskStack.classList.toggle('hidden', !showStack);
+        dockPill.classList.toggle('collapsed', !showStack);
+        renderTaskStack();
+
+        const petW = Math.max(80, Math.round(cellW * (config.scale ?? 0.75)));
+        const petH = Math.max(80, Math.round(cellH * (config.scale ?? 0.75)));
+        const dpr = window.devicePixelRatio || 1;
+        canvas.style.width = petW + 'px';
+        canvas.style.height = petH + 'px';
+        canvas.width = Math.round(petW * dpr);
+        canvas.height = Math.round(petH * dpr);
+
+        let extraH = 56;
+        let winW = Math.max(150, petW + 24);
+        if (composerOpen) {
+          extraH = 104;
+          winW = Math.max(316, petW + 24);
+        } else if (showStack) {
+          const cardCount = Math.max(1, Math.min(3, activeTasks.length || 1));
+          extraH = 56 + cardCount * 66;
+          winW = Math.max(316, petW + 24);
+        }
+        invoke('resize_pet_window', { width: winW, height: petH + extraH }).catch(() => {});
+      }
+
+      async function openComposer(placeholderText) {
+        stopPatrol();
+        composerOpen = true;
+        if (placeholderText) composerInput.placeholder = placeholderText;
+        applyVisualConfig();
+        try { await appWindow.setFocus(); } catch {}
+        setTimeout(() => composerInput.focus(), 40);
+      }
+
+      function closeComposer() {
+        voiceSessionId += 1;
+        if (webRecognition) {
+          try { webRecognition.stop(); } catch {}
+          webRecognition = null;
+        }
+        isListening = false;
+        updateBusyVisual();
+        composerOpen = false;
+        composerInput.value = '';
+        composerInput.placeholder = '输入指令，回车开新会话…';
+        applyVisualConfig();
+      }
+
+      async function submitNewConversation(rawText) {
+        const text = String(rawText || '').trim();
+        if (!text) return;
+        closeComposer();
+        setFallbackCard(text, '正在开启新的 Antigravity 会话…');
+        expandCardForTask();
+        triggerState('waiting', text, '正在开启新的 Antigravity 会话…', null, 15000);
+        try {
+          await invoke('create_conversation', { prompt: text });
+          setFallbackCard(text, '已开启新会话，等待回复…');
+        } catch (err) {
+          triggerState('failed', '无法开启新会话', String(err || '未知错误'), 2);
+          scheduleAutoCollapse(4000);
+        }
+      }
+
+      async function startVoiceCapture() {
+        if (isListening) return;
+        const mySession = ++voiceSessionId;
+        await openComposer('正在聆听（说完停顿自动发送）…');
+        if (mySession !== voiceSessionId) return;
+        composerInput.value = '';
+        isListening = true;
+        updateBusyVisual();
+
+        // 1. Prefer cross-platform native speech recognizer (macOS SFSpeechRecognizer / Windows System.Speech)
+        try {
+          const text = await invoke('record_native_voice');
+          if (mySession !== voiceSessionId) return;
+          isListening = false;
+          updateBusyVisual();
+          const cleaned = String(text || '').trim();
+          if (cleaned) {
+            composerInput.value = cleaned;
+            setTimeout(() => {
+              if (mySession === voiceSessionId) submitNewConversation(cleaned);
+            }, 200);
+            return;
+          }
+          composerInput.placeholder = isMac
+            ? '未识别到语音，可按 Fn×2 听写或直接输入'
+            : '未识别到语音，可按 Win+H 或直接输入';
+          composerInput.focus();
+          return;
+        } catch {
+          if (mySession !== voiceSessionId) return;
+          // 2. Fallback to Web Speech API if available
+          const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+          if (SpeechRec) {
+            const rec = new SpeechRec();
+            webRecognition = rec;
+            rec.lang = 'zh-CN';
+            rec.continuous = false;
+            rec.interimResults = true;
+            let finalStr = '';
+            rec.onresult = (e) => {
+              if (mySession !== voiceSessionId) return;
+              let interim = '';
+              finalStr = '';
+              for (let i = 0; i < e.results.length; i++) {
+                const seg = e.results[i][0]?.transcript || '';
+                if (e.results[i].isFinal) finalStr += seg;
+                else interim += seg;
+              }
+              composerInput.value = (finalStr + interim).trim();
+            };
+            rec.onerror = () => {
+              if (mySession !== voiceSessionId) return;
+              isListening = false;
+              webRecognition = null;
+              updateBusyVisual();
+              composerInput.placeholder = isMac
+                ? '麦克风未授权，可按 Fn×2 听写或直接输入'
+                : '麦克风未授权，可按 Win+H 或直接输入';
+              composerInput.focus();
+            };
+            rec.onend = () => {
+              if (mySession !== voiceSessionId) return;
+              isListening = false;
+              webRecognition = null;
+              updateBusyVisual();
+              const spoken = (composerInput.value || finalStr || '').trim();
+              if (spoken) {
+                setTimeout(() => {
+                  if (mySession === voiceSessionId) submitNewConversation(spoken);
+                }, 200);
+              }
+            };
+            try { rec.start(); return; } catch {}
+          }
+          isListening = false;
+          updateBusyVisual();
+          composerInput.placeholder = isMac
+            ? '请按 Fn×2 听写或直接输入，回车开新会话'
+            : '请按 Win+H 语音或直接输入，回车开新会话';
+          composerInput.focus();
+        }
+      }
+
+      function stopPatrol() {
+        patrolTargetX = null;
+        if (animState === 'runLeft' || animState === 'runRight') {
+          animState = 'idle';
+          frameIdx = 0;
+        }
+      }
+
+      function scheduleNextPatrol() {
+        nextPatrolAt = Date.now() + 6000 + Math.random() * 8000;
+      }
+
+      function detectRowFrameCounts(img, rows, cw, ch) {
+        const probe = document.createElement('canvas');
+        probe.width = 24;
+        probe.height = 26;
+        const pctx = probe.getContext('2d', { willReadFrequently: true });
+        const counts = [];
+        for (let r = 0; r < rows; r++) {
+          let lastNonEmpty = 0;
+          for (let c = 0; c < 8; c++) {
+            pctx.clearRect(0, 0, 24, 26);
+            pctx.drawImage(img, c * cw, r * ch, cw, ch, 0, 0, 24, 26);
+            const data = pctx.getImageData(0, 0, 24, 26).data;
+            let hasPixel = false;
+            for (let i = 3; i < data.length; i += 4) {
+              if (data[i] > 12) { hasPixel = true; break; }
+            }
+            if (hasPixel) lastNonEmpty = c;
+          }
+          counts.push(lastNonEmpty + 1);
+        }
+        return counts;
+      }
+
+      async function loadPet(pet, announce) {
+        if (!pet) {
+          currentPet = null;
+          sheetImg = null;
+          ctx.clearRect(0, 0, canvas.width, canvas.height);
+          setFallbackCard('Agy Pet', '请将桌宠放入 ~/.antigravity/pets');
+          return;
+        }
+        try {
+          const dataUrl = await invoke('read_pet_sheet', { petId: pet.id });
+          const img = new Image();
+          await new Promise((resolve, reject) => {
+            img.onload = resolve;
+            img.onerror = reject;
+            img.src = dataUrl;
+          });
+          const cw = Math.floor(img.naturalWidth / 8);
+          const estRows = Math.round(img.naturalHeight / (cw * (208 / 192)));
+          const rows = (estRows === 11 || (pet.version >= 2 && img.naturalHeight >= 2000))
+            ? 11
+            : (estRows === 9 || pet.version === 1 ? 9 : Math.max(9, Math.min(11, estRows)));
+          const ch = Math.floor(img.naturalHeight / rows);
+
+          currentPet = pet;
+          sheetImg = img;
+          cellW = cw;
+          cellH = ch;
+          totalRows = rows;
+          rowFrameCounts = detectRowFrameCounts(img, rows, cw, ch);
+          applyVisualConfig();
+
+          if (announce) {
+            triggerState('wave', pet.displayName, '已切换伴侣，随时待命', 1);
+          } else {
+            setFallbackCard(pet.displayName, '等待 Antigravity 任务指令…');
+            drawFrame(0, 0);
+          }
+        } catch {
+          setFallbackCard('加载失败', pet.displayName);
+        }
+      }
+
+      function triggerState(state, title, detail, loops = null, timeoutMs = 0) {
+        if (state !== 'runLeft' && state !== 'runRight') patrolTargetX = null;
+        animState = ROW_INDEX[state] !== undefined ? state : 'idle';
+        frameIdx = 0;
+        loopsRemaining = loops;
+        stateExpiresAt = timeoutMs > 0 ? Date.now() + timeoutMs : 0;
+        lookOverride = null;
+        if (title || detail) setFallbackCard(title, detail);
+        updateBusyVisual();
+        drawCurrentFrame();
+      }
+
+      function drawFrame(row, col) {
+        if (!sheetImg) return;
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        ctx.imageSmoothingEnabled = true;
+        ctx.imageSmoothingQuality = 'high';
+        ctx.drawImage(sheetImg, col * cellW, row * cellH, cellW, cellH, 0, 0, canvas.width, canvas.height);
+      }
+
+      function drawCurrentFrame() {
+        if (animState === 'idle' && lookOverride) {
+          drawFrame(lookOverride.row, lookOverride.col);
+          return;
+        }
+        const row = ROW_INDEX[animState] ?? 0;
+        const count = rowFrameCounts[row] || 1;
+        drawFrame(row, frameIdx % count);
+      }
+
+      function handleHookState(payload) {
+        const st = String(payload.state || '').toLowerCase();
+        const title = payload.title || currentPet?.displayName || 'Antigravity 对话';
+        const detail = payload.detail || payload.label || '';
+        switch (st) {
+          case 'wave':
+          case 'session_start':
+            triggerState('wave', title, detail || '新对话已就绪', 1);
+            if (activeTasks.length === 0) collapseCardNow();
+            break;
+          case 'waiting':
+          case 'thinking':
+            expandCardForTask();
+            triggerState('waiting', title, detail || '正在思考下一步方案…', null, 45000);
+            break;
+          case 'running':
+          case 'working':
+            expandCardForTask();
+            triggerState('running', title, detail || '正在执行任务…', null, 30000);
+            break;
+          case 'review':
+          case 'reading':
+            expandCardForTask();
+            triggerState('review', title, detail || '正在查阅代码与资料…', null, 20000);
+            break;
+          case 'jump':
+          case 'done':
+          case 'success':
+            triggerState('jump', title, detail || '本轮任务已完成', 2);
+            if (activeTasks.length === 0) collapseCardNow();
+            break;
+          case 'failed':
+          case 'error':
+            expandCardForTask();
+            triggerState('failed', title, detail || '执行出错', 2);
+            scheduleAutoCollapse(3000);
+            break;
+          case 'idle':
+            triggerState('idle', title, detail || '待机中', null, 0);
+            if (activeTasks.length === 0) collapseCardNow();
+            break;
+        }
+      }
+
+      async function handleCommand(cmd) {
+        const action = String(cmd.action || '').toLowerCase();
+        if (action === 'quit') {
+          await invoke('quit_app');
+        } else if (action === 'hide') {
+          await appWindow.hide();
+        } else if (action === 'show') {
+          await appWindow.show();
+          triggerState('wave', currentPet?.displayName || 'Agy Pet', '我回来啦~', 1);
+        } else if (action === 'reload' || action === 'switch') {
+          const snap = await invoke('get_snapshot');
+          pets = snap.pets || [];
+          config = snap.config || config;
+          const targetId = cmd.petId || config.selectedPetId;
+          const matched = pets.find(p => p.id === targetId) || pets[0] || null;
+          await loadPet(matched, action === 'switch');
+        } else if (action === 'reload_config') {
+          const snap = await invoke('get_snapshot');
+          const oldPetId = currentPet?.id;
+          pets = snap.pets || [];
+          config = snap.config || config;
+          if (!config.autoPatrol) stopPatrol();
+          if (!config.mouseLook) lookOverride = null;
+          applyVisualConfig();
+          if (config.selectedPetId && config.selectedPetId !== oldPetId) {
+            const matched = pets.find(p => p.id === config.selectedPetId);
+            if (matched) await loadPet(matched, true);
+          }
+        } else if (action === 'state' && cmd.state) {
+          handleHookState({ state: cmd.state, detail: cmd.label });
+        }
+      }
+
+      // 1. Sprite animation loop (~9 fps)
+      setInterval(() => {
+        if (!sheetImg) return;
+        if (stateExpiresAt > 0 && Date.now() >= stateExpiresAt) {
+          stateExpiresAt = 0;
+          animState = 'idle';
+          frameIdx = 0;
+          loopsRemaining = null;
+          updateBusyVisual();
+          if (activeTasks.length === 0) collapseCardNow();
+        }
+        if (animState === 'idle' && lookOverride) {
+          drawFrame(lookOverride.row, lookOverride.col);
+          return;
+        }
+        const row = ROW_INDEX[animState] ?? 0;
+        const count = rowFrameCounts[row] || 1;
+        drawFrame(row, frameIdx % count);
+        frameIdx += 1;
+        if (frameIdx >= count) {
+          frameIdx = 0;
+          if (loopsRemaining !== null) {
+            if (loopsRemaining <= 1) {
+              loopsRemaining = null;
+              stateExpiresAt = 0;
+              animState = 'idle';
+              updateBusyVisual();
+              scheduleNextPatrol();
+            } else {
+              loopsRemaining -= 1;
+            }
+          }
+        }
+      }, 115);
+
+      // 2. Smooth 30fps patrol movement (only when config.autoPatrol is ON)
+      setInterval(() => {
+        if (!config.autoPatrol || patrolTargetX === null || isDraggingNow || composerOpen || cardExpanded) {
+          if (patrolTargetX !== null && (!config.autoPatrol || composerOpen || cardExpanded)) {
+            stopPatrol();
+          }
+          return;
+        }
+        const step = 2.4 * patrolScaleFactor;
+        const diff = patrolTargetX - patrolCurX;
+        if (Math.abs(diff) <= step) {
+          patrolCurX = patrolTargetX;
+          patrolTargetX = null;
+          invoke('set_window_pos_fast', { x: Math.round(patrolCurX), y: Math.round(patrolCurY) }).catch(() => {});
+          invoke('save_window_pos', { x: Math.round(patrolCurX), y: Math.round(patrolCurY) }).catch(() => {});
+          animState = 'idle';
+          frameIdx = 0;
+          scheduleNextPatrol();
+        } else {
+          patrolCurX += diff > 0 ? step : -step;
+          invoke('set_window_pos_fast', { x: Math.round(patrolCurX), y: Math.round(patrolCurY) }).catch(() => {});
+        }
+      }, 33);
+
+      // 3. Global mouse-look & patrol trigger (130ms, re-entrancy guarded)
+      setInterval(async () => {
+        if (isPollingPointer || !sheetImg || isDraggingNow) return;
+        const needLook = animState === 'idle' && config.mouseLook && totalRows >= 11 && !composerOpen;
+        const needPatrolStart = animState === 'idle' && config.autoPatrol && patrolTargetX === null && !composerOpen && !cardExpanded && Date.now() >= nextPatrolAt;
+        if (!needLook && !needPatrolStart) {
+          if (!needLook) lookOverride = null;
+          return;
+        }
+        isPollingPointer = true;
+        try {
+          const info = await invoke('get_pointer_and_bounds');
+          if (!info) return;
+
+          if (needPatrolStart) {
+            const margin = 24 * info.scaleFactor;
+            const minX = info.monMinX + margin;
+            const maxX = info.monMaxX - info.winW - margin;
+            if (maxX > minX + 80 * info.scaleFactor) {
+              const delta = (120 + Math.random() * 200) * info.scaleFactor * (Math.random() > 0.5 ? 1 : -1);
+              let target = info.winX + delta;
+              if (target < minX) target = Math.min(maxX, info.winX + Math.abs(delta));
+              if (target > maxX) target = Math.max(minX, info.winX - Math.abs(delta));
+              patrolCurX = info.winX;
+              patrolCurY = info.winY;
+              patrolScaleFactor = info.scaleFactor;
+              patrolTargetX = target;
+              lookOverride = null;
+              animState = target >= info.winX ? 'runRight' : 'runLeft';
+              frameIdx = 0;
+              return;
+            }
+          }
+
+          if (needLook) {
+            const petHpx = Math.round(cellH * (config.scale ?? 0.75)) * info.scaleFactor;
+            const cx = info.winX + info.winW / 2;
+            const cy = info.winY + petHpx * 0.5;
+            const dx = info.cursorX - cx;
+            const dy = cy - info.cursorY;
+            const dist = Math.hypot(dx, dy) / info.scaleFactor;
+            if (dist > 45 && dist < 480) {
+              let angle = Math.atan2(dy, dx);
+              if (angle < 0) angle += 2 * Math.PI;
+              const idx = Math.round((angle / (2 * Math.PI)) * 16) % 16;
+              lookOverride = { row: 9 + Math.floor(idx / 8), col: idx % 8 };
+            } else {
+              lookOverride = null;
+            }
+          }
+        } catch {} finally {
+          isPollingPointer = false;
+        }
+      }, 130);
+
+      // 4. IPC poll (180ms, re-entrancy guarded, drains command queue)
+      setInterval(async () => {
+        if (isPollingIpc) return;
+        isPollingIpc = true;
+        try {
+          const res = await invoke('poll_ipc');
+          if (res.configUpdated) {
+            const prevPetId = currentPet?.id;
+            config = res.configUpdated;
+            if (!config.autoPatrol) stopPatrol();
+            if (!config.mouseLook) lookOverride = null;
+            applyVisualConfig();
+            if (config.selectedPetId && config.selectedPetId !== prevPetId) {
+              const snap = await invoke('get_snapshot');
+              pets = snap.pets || [];
+              const matched = pets.find(p => p.id === config.selectedPetId);
+              if (matched) await loadPet(matched, true);
+            }
+          }
+          if (res.activeTasks !== null && res.activeTasks !== undefined) {
+            activeTasks = res.activeTasks;
+            updateBusyVisual();
+            if (activeTasks.length > 0) {
+              cardExpanded = true;
+              applyVisualConfig();
+            } else {
+              collapseCardNow();
+            }
+          }
+          if (res.hookState) handleHookState(res.hookState);
+          if (Array.isArray(res.commands)) {
+            for (const cmd of res.commands) {
+              await handleCommand(cmd);
+            }
+          }
+        } catch {} finally {
+          isPollingIpc = false;
+        }
+      }, 180);
+
+      // Persist final window position reliably via debounced onMoved
+      appWindow.onMoved(({ payload }) => {
+        if (patrolTargetX !== null) return;
+        clearTimeout(moveSaveTimer);
+        moveSaveTimer = setTimeout(() => {
+          invoke('save_window_pos', { x: payload.x, y: payload.y }).catch(() => {});
+        }, 250);
+      }).catch(() => {});
+
+      // Drag & click on pet
+      petStage.addEventListener('mousedown', (e) => {
+        if (e.button !== 0) return;
+        pointerDownPos = { x: e.screenX, y: e.screenY };
+        didDrag = false;
+      });
+
+      petStage.addEventListener('mousemove', async (e) => {
+        if (!pointerDownPos || didDrag) return;
+        if (Math.hypot(e.screenX - pointerDownPos.x, e.screenY - pointerDownPos.y) > 4) {
+          didDrag = true;
+          isDraggingNow = true;
+          stopPatrol();
+          pointerDownPos = null;
+          try {
+            await appWindow.startDragging();
+            const pos = await appWindow.outerPosition();
+            await invoke('save_window_pos', { x: pos.x, y: pos.y });
+          } catch {}
+          isDraggingNow = false;
+          scheduleNextPatrol();
+        }
+      });
+
+      petStage.addEventListener('mouseup', (e) => {
+        if (e.button !== 0) return;
+        if (pointerDownPos && !didDrag) {
+          const next = Math.random() > 0.5 ? 'wave' : 'jump';
+          triggerState(next, currentPet?.displayName || 'Agy Pet', next === 'wave' ? '嗨~ 有什么可以帮你？' : '冲呀!', 1);
+        }
+        pointerDownPos = null;
+        didDrag = false;
+      });
+
+      // Dock buttons
+      document.getElementById('composeBtn').addEventListener('click', () => {
+        if (composerOpen && !isListening) {
+          closeComposer();
+        } else {
+          openComposer('输入指令，回车开新会话…');
+        }
+      });
+
+      voiceBtn.addEventListener('click', () => {
+        startVoiceCapture();
+      });
+
+      document.getElementById('toggleCardBtn').addEventListener('click', () => {
+        if (composerOpen) closeComposer();
+        cancelAutoCollapse();
+        cardExpanded = !cardExpanded;
+        manualPinned = cardExpanded;
+        applyVisualConfig();
+      });
+
+      sendBtn.addEventListener('click', () => {
+        submitNewConversation(composerInput.value);
+      });
+
+      composerInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' && !e.isComposing) {
+          e.preventDefault();
+          submitNewConversation(composerInput.value);
+        } else if (e.key === 'Escape') {
+          e.preventDefault();
+          closeComposer();
+        }
+      });
+
+      // Boot
+      (async () => {
+        const snap = await invoke('get_snapshot');
+        config = snap.config || config;
+        pets = snap.pets || [];
+        applyVisualConfig();
+        const chosen = pets.find(p => p.id === config.selectedPetId) || pets[0] || null;
+        await loadPet(chosen, false);
+        if (chosen) {
+          triggerState('wave', chosen.displayName, 'Agy Pet 已上线', 1);
+        }
+      })();
+    })();
+  </script>
+</body>
+</html>

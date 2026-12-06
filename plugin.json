@@ -1,0 +1,12 @@
+{
+  "name": "agy-pet",
+  "displayName": "Agy Pet",
+  "version": "1.0.0",
+  "logo": "assets/logo.svg",
+  "description": "跨平台（macOS & Windows）桌面悬浮宠物插件，独立配置面板，兼容 Codex 桌宠格式并实时联动 Agent 状态。",
+  "suggestedPrompts": [
+    "启动 Agy Pet 桌面宠物",
+    "列出 ~/.antigravity/pets/ 里的所有桌宠",
+    "隐藏或关闭桌面宠物"
+  ]
+}

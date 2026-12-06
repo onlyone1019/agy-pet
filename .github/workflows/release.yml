@@ -1,0 +1,108 @@
+name: Release Agy Pet
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-latest
+            target: aarch64-apple-darwin
+            swift_target: arm64-apple-macos11.0
+            bin_name: desktop-pet-darwin-arm64
+            voice_bin: voice-helper-darwin-arm64
+            asset_name: agy-pet-darwin-arm64.tar.gz
+            archive: tar
+          - os: macos-latest
+            target: x86_64-apple-darwin
+            swift_target: x86_64-apple-macos11.0
+            bin_name: desktop-pet-darwin-x64
+            voice_bin: voice-helper-darwin-x64
+            asset_name: agy-pet-darwin-x64.tar.gz
+            archive: tar
+          - os: windows-latest
+            target: x86_64-pc-windows-msvc
+            swift_target: ''
+            bin_name: desktop-pet-win32-x64.exe
+            voice_bin: ''
+            asset_name: agy-pet-win32-x64.zip
+            archive: zip
+
+    runs-on: ${{ matrix.os }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+
+      - name: Build Tauri binary
+        working-directory: tauri-pet
+        run: cargo build --release --target ${{ matrix.target }}
+
+      - name: Package plugin (Unix)
+        if: matrix.archive == 'tar'
+        shell: bash
+        run: |
+          mkdir -p dist/agy-pet/bin dist/agy-pet/sidecars dist/agy-pet/skills
+          cp plugin.json hooks.json README.md LICENSE dist/agy-pet/
+          cp -r assets dist/agy-pet/
+          cp bin/pet-hook.mjs bin/pet-ctl.mjs dist/agy-pet/bin/
+          cp tauri-pet/target/${{ matrix.target }}/release/desktop-pet dist/agy-pet/bin/${{ matrix.bin_name }}
+          chmod +x dist/agy-pet/bin/${{ matrix.bin_name }}
+          swiftc -O -target ${{ matrix.swift_target }} \
+            -framework AVFoundation -framework Speech \
+            -Xlinker -sectcreate -Xlinker __TEXT -Xlinker __info_plist -Xlinker tauri-pet/voice-helper-Info.plist \
+            tauri-pet/voice-helper.swift -o dist/agy-pet/bin/${{ matrix.voice_bin }}
+          chmod +x dist/agy-pet/bin/${{ matrix.voice_bin }}
+          cp -r sidecars/pet-panel dist/agy-pet/sidecars/
+          cp -r skills/agy-pet dist/agy-pet/skills/
+          tar -czf "${{ matrix.asset_name }}" -C dist agy-pet
+
+      - name: Package plugin (Windows)
+        if: matrix.archive == 'zip'
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path dist/agy-pet/bin, dist/agy-pet/sidecars, dist/agy-pet/skills | Out-Null
+          Copy-Item plugin.json, hooks.json, README.md, LICENSE dist/agy-pet/
+          Copy-Item -Recurse assets dist/agy-pet/
+          Copy-Item bin/pet-hook.mjs, bin/pet-ctl.mjs dist/agy-pet/bin/
+          Copy-Item "tauri-pet/target/${{ matrix.target }}/release/desktop-pet.exe" "dist/agy-pet/bin/${{ matrix.bin_name }}"
+          Copy-Item -Recurse sidecars/pet-panel dist/agy-pet/sidecars/
+          Copy-Item -Recurse skills/agy-pet dist/agy-pet/skills/
+          Compress-Archive -Path dist/agy-pet -DestinationPath "${{ matrix.asset_name }}" -Force
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.asset_name }}
+          path: ${{ matrix.asset_name }}
+
+  release:
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download all artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+          merge-multiple: true
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: artifacts/*

@@ -1,0 +1,37 @@
+{
+  "agy-pet-sync": {
+    "SessionStart": [
+      {
+        "type": "command",
+        "command": "node ./bin/pet-hook.mjs session_start",
+        "timeout": 5
+      }
+    ],
+    "PreInvocation": [
+      {
+        "type": "command",
+        "command": "node ./bin/pet-hook.mjs pre_invocation",
+        "timeout": 5
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node ./bin/pet-hook.mjs post_tool_use",
+            "timeout": 5
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "type": "command",
+        "command": "node ./bin/pet-hook.mjs stop",
+        "timeout": 5
+      }
+    ]
+  }
+}

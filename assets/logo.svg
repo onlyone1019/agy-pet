@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" fill="none">
+  <defs>
+    <linearGradient id="bg" x1="16" y1="12" x2="112" y2="116" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#1E2028"/>
+      <stop offset="100%" stop-color="#111217"/>
+    </linearGradient>
+    <linearGradient id="glow" x1="36" y1="30" x2="96" y2="98" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#F4F4F5"/>
+      <stop offset="100%" stop-color="#A1A1AA"/>
+    </linearGradient>
+  </defs>
+  <rect width="128" height="128" rx="30" fill="url(#bg)"/>
+  <rect x="2" y="2" width="124" height="124" rx="28" stroke="white" stroke-opacity="0.09" stroke-width="2"/>
+  <!-- Minimalist geometric companion silhouette -->
+  <path d="M40 48L46 31C47.1 27.9 51.2 27.4 53 30.1L60 40.5H68L75 30.1C76.8 27.4 80.9 27.9 82 31L88 48C94.2 52.8 98 60.4 98 69C98 85.2 84.5 96 64 96C43.5 96 30 85.2 30 69C30 60.4 33.8 52.8 40 48Z" fill="url(#glow)"/>
+  <!-- Expressive eyes -->
+  <circle cx="52" cy="67" r="4.5" fill="#14151A"/>
+  <circle cx="76" cy="67" r="4.5" fill="#14151A"/>
+  <circle cx="53.6" cy="65.4" r="1.5" fill="#FFFFFF"/>
+  <circle cx="77.6" cy="65.4" r="1.5" fill="#FFFFFF"/>
+  <!-- Subtle smile -->
+  <path d="M59.5 74.5C61 76.6 62.5 77.4 64 77.4C65.5 77.4 67 76.6 68.5 74.5" stroke="#14151A" stroke-width="2.6" stroke-linecap="round"/>
+  <!-- Small live status emerald spark -->
+  <circle cx="96" cy="32" r="7" fill="#10B981"/>
+  <circle cx="96" cy="32" r="10.5" stroke="#10B981" stroke-opacity="0.28" stroke-width="2.5"/>
+</svg>
