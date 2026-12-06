@@ -57,7 +57,7 @@
       display: flex;
       flex-direction: column;
       align-items: center;
-      justify-content: flex-end;
+      justify-content: flex-start;
       gap: 0;
       transition: opacity 0.16s ease;
     }
@@ -343,6 +343,7 @@
       let isPollingIpc = false;
       let isPollingPointer = false;
       let moveSaveTimer = null;
+      let suppressMoveSaveUntil = 0;
 
       let sheetImg = null;
       let cellW = 192;
@@ -442,8 +443,7 @@
       }
 
       function updateBusyVisual() {
-        const busy = activeTasks.length > 0 || animState === 'waiting' || animState === 'running' || animState === 'review';
-        voiceBtn.classList.toggle('busy', busy && !isListening);
+        voiceBtn.classList.remove('busy');
         voiceBtn.classList.toggle('listening', isListening);
         composerBox.classList.toggle('listening', isListening);
       }
@@ -474,6 +474,7 @@
           extraH = 56 + cardCount * 66;
           winW = Math.max(316, petW + 24);
         }
+        suppressMoveSaveUntil = Date.now() + 450;
         invoke('resize_pet_window', { width: winW, height: petH + extraH }).catch(() => {});
       }
 
@@ -519,7 +520,7 @@
       async function startVoiceCapture() {
         if (isListening) return;
         const mySession = ++voiceSessionId;
-        await openComposer('正在聆听（说完停顿自动发送）…');
+        await openComposer('正在聆听，说完填入输入框供确认…');
         if (mySession !== voiceSessionId) return;
         composerInput.value = '';
         isListening = true;
@@ -534,9 +535,10 @@
           const cleaned = String(text || '').trim();
           if (cleaned) {
             composerInput.value = cleaned;
-            setTimeout(() => {
-              if (mySession === voiceSessionId) submitNewConversation(cleaned);
-            }, 200);
+            composerInput.placeholder = '确认无误后按回车发送，Esc 取消';
+            try { await appWindow.setFocus(); } catch {}
+            composerInput.focus();
+            composerInput.setSelectionRange(cleaned.length, cleaned.length);
             return;
           }
           composerInput.placeholder = isMac
@@ -583,9 +585,10 @@
               updateBusyVisual();
               const spoken = (composerInput.value || finalStr || '').trim();
               if (spoken) {
-                setTimeout(() => {
-                  if (mySession === voiceSessionId) submitNewConversation(spoken);
-                }, 200);
+                composerInput.value = spoken;
+                composerInput.placeholder = '确认无误后按回车发送，Esc 取消';
+                composerInput.focus();
+                composerInput.setSelectionRange(spoken.length, spoken.length);
               }
             };
             try { rec.start(); return; } catch {}
@@ -939,7 +942,7 @@
 
       // Persist final window position reliably via debounced onMoved
       appWindow.onMoved(({ payload }) => {
-        if (patrolTargetX !== null) return;
+        if (patrolTargetX !== null || Date.now() < suppressMoveSaveUntil) return;
         clearTimeout(moveSaveTimer);
         moveSaveTimer = setTimeout(() => {
           invoke('save_window_pos', { x: payload.x, y: payload.y }).catch(() => {});

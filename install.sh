@@ -55,15 +55,16 @@ if [ -n "$SCRIPT_DIR" ] && [ -f "$SCRIPT_DIR/plugin.json" ]; then
   fi
 
   if [ "$OS" = "darwin" ]; then
-    VOICE_BIN="voice-helper-darwin-${ARCH}"
-    if [ -f "$SCRIPT_DIR/bin/$VOICE_BIN" ]; then
-      cp "$SCRIPT_DIR/bin/$VOICE_BIN" "$PLUGIN_DIR/bin/$VOICE_BIN"
-      chmod +x "$PLUGIN_DIR/bin/$VOICE_BIN"
+    VOICE_APP="$PLUGIN_DIR/bin/AgyPetVoice.app"
+    if [ -d "$SCRIPT_DIR/bin/AgyPetVoice-${ARCH}.app" ]; then
+      cp -R "$SCRIPT_DIR/bin/AgyPetVoice-${ARCH}.app" "$VOICE_APP"
     elif command -v swiftc >/dev/null 2>&1 && [ -f "$SCRIPT_DIR/tauri-pet/voice-helper.swift" ]; then
+      mkdir -p "$VOICE_APP/Contents/MacOS"
+      cp "$SCRIPT_DIR/tauri-pet/voice-helper-Info.plist" "$VOICE_APP/Contents/Info.plist"
       swiftc -O -framework AVFoundation -framework Speech \
-        -Xlinker -sectcreate -Xlinker __TEXT -Xlinker __info_plist -Xlinker "$SCRIPT_DIR/tauri-pet/voice-helper-Info.plist" \
-        "$SCRIPT_DIR/tauri-pet/voice-helper.swift" -o "$PLUGIN_DIR/bin/$VOICE_BIN"
-      chmod +x "$PLUGIN_DIR/bin/$VOICE_BIN"
+        "$SCRIPT_DIR/tauri-pet/voice-helper.swift" -o "$VOICE_APP/Contents/MacOS/AgyPetVoice"
+      chmod +x "$VOICE_APP/Contents/MacOS/AgyPetVoice"
+      codesign --force --deep --sign - "$VOICE_APP" >/dev/null 2>&1 || true
     fi
   fi
 else

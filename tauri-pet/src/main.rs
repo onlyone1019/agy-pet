@@ -520,28 +520,43 @@ async fn record_native_voice() -> Result<String, String> {
         {
             let exe = std::env::current_exe().map_err(|e| e.to_string())?;
             let bin_dir = exe.parent().ok_or_else(|| "missing bin dir".to_string())?;
-            let arch_name = if cfg!(target_arch = "aarch64") {
-                "voice-helper-darwin-arm64"
-            } else {
-                "voice-helper-darwin-x64"
-            };
-            let arch_helper = bin_dir.join(arch_name);
-            let helper = if arch_helper.exists() {
-                arch_helper
-            } else {
-                bin_dir.join("voice-helper-darwin")
-            };
-            if !helper.exists() {
-                return Err("VOICE_HELPER_MISSING".to_string());
+            let app_bundle = bin_dir.join("AgyPetVoice.app");
+            if !app_bundle.exists() {
+                return Err("VOICE_APP_MISSING".to_string());
             }
-            let out = std::process::Command::new(&helper)
-                .output()
+            let result_file = run_dir().join("voice-result.json");
+            let _ = fs::remove_file(&result_file);
+
+            let status = std::process::Command::new("open")
+                .args(["-W", "-n", &app_bundle.to_string_lossy()])
+                .status()
                 .map_err(|e| e.to_string())?;
-            if !out.status.success() {
-                let err_str = String::from_utf8_lossy(&out.stderr).trim().to_string();
-                return Err(if err_str.is_empty() { "VOICE_FAILED".to_string() } else { err_str });
+            if !status.success() {
+                return Err("VOICE_LAUNCH_FAILED".to_string());
             }
-            Ok(String::from_utf8_lossy(&out.stdout).trim().to_string())
+
+            let raw = fs::read_to_string(&result_file)
+                .map_err(|_| "VOICE_NO_RESULT".to_string())?;
+            let _ = fs::remove_file(&result_file);
+
+            #[derive(Deserialize)]
+            struct VoiceResult {
+                ok: bool,
+                #[serde(default)]
+                text: String,
+                #[serde(default)]
+                error: String,
+            }
+            let parsed: VoiceResult =
+                serde_json::from_str(&raw).map_err(|_| "VOICE_BAD_RESULT".to_string())?;
+            if !parsed.ok {
+                return Err(if parsed.error.is_empty() {
+                    "VOICE_FAILED".to_string()
+                } else {
+                    parsed.error
+                });
+            }
+            Ok(parsed.text.trim().to_string())
         }
         #[cfg(target_os = "windows")]
         {
@@ -574,8 +589,20 @@ if ($res) { Write-Output $res.Text }
 }
 
 #[tauri::command]
-fn resize_pet_window(window: tauri::Window, width: f64, height: f64) {
+fn resize_pet_window(window: tauri::WebviewWindow, width: f64, height: f64) {
+    let sf = window.scale_factor().unwrap_or(1.0);
+    let old_pos = window.outer_position().ok();
+    let old_size = window.outer_size().ok();
+
     let _ = window.set_size(LogicalSize::new(width, height));
+
+    if let (Some(pos), Some(size)) = (old_pos, old_size) {
+        let new_w_phys = (width * sf).round();
+        let dx = ((size.width as f64 - new_w_phys) / 2.0).round() as i32;
+        if dx != 0 {
+            let _ = window.set_position(PhysicalPosition::new(pos.x + dx, pos.y));
+        }
+    }
 }
 
 #[tauri::command]

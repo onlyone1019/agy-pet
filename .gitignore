@@ -4,5 +4,6 @@ tauri-pet/target/
 tauri-pet/gen/
 bin/desktop-pet-*
 bin/voice-helper-*
+bin/AgyPetVoice*.app/
 *.log
 *.tmp

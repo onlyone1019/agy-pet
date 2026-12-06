@@ -62,11 +62,13 @@ jobs:
           cp bin/pet-hook.mjs bin/pet-ctl.mjs dist/agy-pet/bin/
           cp tauri-pet/target/${{ matrix.target }}/release/desktop-pet dist/agy-pet/bin/${{ matrix.bin_name }}
           chmod +x dist/agy-pet/bin/${{ matrix.bin_name }}
+          mkdir -p dist/agy-pet/bin/AgyPetVoice.app/Contents/MacOS
+          cp tauri-pet/voice-helper-Info.plist dist/agy-pet/bin/AgyPetVoice.app/Contents/Info.plist
           swiftc -O -target ${{ matrix.swift_target }} \
             -framework AVFoundation -framework Speech \
-            -Xlinker -sectcreate -Xlinker __TEXT -Xlinker __info_plist -Xlinker tauri-pet/voice-helper-Info.plist \
-            tauri-pet/voice-helper.swift -o dist/agy-pet/bin/${{ matrix.voice_bin }}
-          chmod +x dist/agy-pet/bin/${{ matrix.voice_bin }}
+            tauri-pet/voice-helper.swift -o dist/agy-pet/bin/AgyPetVoice.app/Contents/MacOS/AgyPetVoice
+          chmod +x dist/agy-pet/bin/AgyPetVoice.app/Contents/MacOS/AgyPetVoice
+          codesign --force --deep --sign - dist/agy-pet/bin/AgyPetVoice.app
           cp -r sidecars/pet-panel dist/agy-pet/sidecars/
           cp -r skills/agy-pet dist/agy-pet/skills/
           tar -czf "${{ matrix.asset_name }}" -C dist agy-pet

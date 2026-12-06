@@ -2,9 +2,36 @@ import AVFoundation
 import Foundation
 import Speech
 
-// Lightweight macOS native Chinese/English speech-to-text helper.
-// Requires embedded Info.plist (__TEXT,__info_plist) with NSMicrophoneUsageDescription
-// and NSSpeechRecognitionUsageDescription.
+// Lightweight macOS native Chinese/English speech-to-text helper bundled as AgyPetVoice.app.
+// Writes JSON result to ~/.antigravity/run/voice-result.json and exits cleanly.
+
+struct VoiceResult: Codable {
+    let ok: Bool
+    let text: String
+    let error: String
+}
+
+func resultFileURL() -> URL {
+    let home = FileManager.default.homeDirectoryForCurrentUser
+    let runDir = home.appendingPathComponent(".antigravity/run", isDirectory: true)
+    try? FileManager.default.createDirectory(at: runDir, withIntermediateDirectories: true)
+    return runDir.appendingPathComponent("voice-result.json")
+}
+
+func writeResultAndExit(ok: Bool, text: String = "", error: String = "", code: Int32 = 0) -> Never {
+    let payload = VoiceResult(ok: ok, text: text, error: error)
+    if let data = try? JSONEncoder().encode(payload) {
+        try? data.write(to: resultFileURL(), options: .atomic)
+    }
+    if ok {
+        print(text)
+    } else if !error.isEmpty {
+        fputs("ERROR:\(error)\n", stderr)
+    }
+    fflush(stdout)
+    fflush(stderr)
+    exit(code)
+}
 
 final class VoiceCapture: @unchecked Sendable {
     private let audioEngine = AVAudioEngine()
@@ -20,13 +47,11 @@ final class VoiceCapture: @unchecked Sendable {
     func start() {
         SFSpeechRecognizer.requestAuthorization { status in
             guard status == .authorized else {
-                fputs("ERROR:SPEECH_DENIED\n", stderr)
-                exit(2)
+                writeResultAndExit(ok: false, error: "SPEECH_DENIED", code: 2)
             }
             AVCaptureDevice.requestAccess(for: .audio) { granted in
                 guard granted else {
-                    fputs("ERROR:MIC_DENIED\n", stderr)
-                    exit(3)
+                    writeResultAndExit(ok: false, error: "MIC_DENIED", code: 3)
                 }
                 DispatchQueue.main.async {
                     self.beginRecording()
@@ -37,15 +62,13 @@ final class VoiceCapture: @unchecked Sendable {
 
     private func beginRecording() {
         guard let recognizer, recognizer.isAvailable else {
-            fputs("ERROR:RECOGNIZER_UNAVAILABLE\n", stderr)
-            exit(4)
+            writeResultAndExit(ok: false, error: "RECOGNIZER_UNAVAILABLE", code: 4)
         }
 
         let inputNode = audioEngine.inputNode
         let format = inputNode.outputFormat(forBus: 0)
         guard format.sampleRate > 0 && format.channelCount > 0 else {
-            fputs("ERROR:NO_AUDIO_INPUT\n", stderr)
-            exit(5)
+            writeResultAndExit(ok: false, error: "NO_AUDIO_INPUT", code: 5)
         }
 
         let req = SFSpeechAudioBufferRecognitionRequest()
@@ -63,8 +86,7 @@ final class VoiceCapture: @unchecked Sendable {
         do {
             try audioEngine.start()
         } catch {
-            fputs("ERROR:AUDIO_START_FAILED\n", stderr)
-            exit(5)
+            writeResultAndExit(ok: false, error: "AUDIO_START_FAILED", code: 5)
         }
 
         DispatchQueue.global().asyncAfter(deadline: .now() + 12.0) {
@@ -128,9 +150,7 @@ final class VoiceCapture: @unchecked Sendable {
         req?.endAudio()
         recTask?.cancel()
 
-        print(finalStr)
-        fflush(stdout)
-        exit(0)
+        writeResultAndExit(ok: true, text: finalStr, code: 0)
     }
 }
 
