@@ -396,7 +396,7 @@
       function scheduleAutoCollapse(ms = 3000) {
         cancelAutoCollapse();
         autoCollapseTimer = setTimeout(() => {
-          if (!manualPinned && cardExpanded) {
+          if (!manualPinned && cardExpanded && activeTasks.length === 0) {
             cardExpanded = false;
             applyVisualConfig();
           }
@@ -470,7 +470,7 @@
           extraH = 104;
           winW = Math.max(316, petW + 24);
         } else if (showStack) {
-          const cardCount = Math.max(1, Math.min(3, activeTasks.length || 1));
+          const cardCount = Math.max(1, Math.min(4, activeTasks.length || 1));
           extraH = 56 + cardCount * 66;
           winW = Math.max(316, petW + 24);
         }
@@ -791,7 +791,12 @@
         if (!sheetImg) return;
         if (stateExpiresAt > 0 && Date.now() >= stateExpiresAt) {
           stateExpiresAt = 0;
-          animState = 'idle';
+          if (activeTasks.length > 0) {
+            const topState = activeTasks[0]?.state;
+            animState = (topState === 'waiting' || topState === 'review' || topState === 'running') ? topState : 'running';
+          } else {
+            animState = 'idle';
+          }
           frameIdx = 0;
           loopsRemaining = null;
           updateBusyVisual();
@@ -924,8 +929,19 @@
             updateBusyVisual();
             if (activeTasks.length > 0) {
               cardExpanded = true;
+              if (animState === 'idle') {
+                const topState = activeTasks[0]?.state;
+                animState = (topState === 'waiting' || topState === 'review' || topState === 'running') ? topState : 'running';
+                frameIdx = 0;
+                loopsRemaining = null;
+              }
               applyVisualConfig();
             } else {
+              if (animState === 'waiting' || animState === 'running' || animState === 'review') {
+                animState = 'idle';
+                frameIdx = 0;
+                stateExpiresAt = 0;
+              }
               collapseCardNow();
             }
           }
