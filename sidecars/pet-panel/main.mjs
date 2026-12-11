@@ -993,8 +993,22 @@ function renderHtml() {
 
   <script>
     (function () {
-      const params = new URLSearchParams(location.search);
-      const token = params.get('token') || '';
+      const injected =
+        typeof window.__ANTIGRAVITY_SIDECAR_CONFIG__ === 'object' &&
+        window.__ANTIGRAVITY_SIDECAR_CONFIG__ !== null
+          ? window.__ANTIGRAVITY_SIDECAR_CONFIG__
+          : null;
+      const rawSearch =
+        typeof window.__ANTIGRAVITY_SIDECAR_SEARCH__ === 'string' &&
+        window.__ANTIGRAVITY_SIDECAR_SEARCH__
+          ? window.__ANTIGRAVITY_SIDECAR_SEARCH__
+          : location.search || '';
+      const search = rawSearch && !rawSearch.startsWith('?') ? '?' + rawSearch : rawSearch;
+      const params = new URLSearchParams(search);
+      const token =
+        (injected && typeof injected.token === 'string' ? injected.token : '') ||
+        params.get('token') ||
+        '';
       const headers = (json) => {
         const h = {};
         if (json) h['Content-Type'] = 'application/json';
@@ -1019,7 +1033,10 @@ function renderHtml() {
       }
 
       async function api(path, method = 'GET', body) {
-        const res = await fetch(apiUrl(path), {
+        const fetchImpl = (window.sidecar && typeof window.sidecar.fetch === 'function')
+          ? window.sidecar.fetch
+          : fetch;
+        const res = await fetchImpl(apiUrl(path), {
           method,
           headers: headers(body !== undefined),
           body: body !== undefined ? JSON.stringify(body) : undefined
