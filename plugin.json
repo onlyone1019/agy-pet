@@ -1,7 +1,7 @@
 {
   "name": "agy-pet",
   "displayName": "Agy Pet",
-  "version": "1.0.3",
+  "version": "1.0.4",
   "logo": "assets/logo.svg",
   "description": "跨平台（macOS & Windows）桌面悬浮宠物插件，独立配置面板，兼容 Codex 桌宠格式并实时联动 Agent 状态。",
   "suggestedPrompts": [
