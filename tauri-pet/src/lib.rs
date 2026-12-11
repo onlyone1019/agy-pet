@@ -72,6 +72,7 @@ pub fn run() {
     };
 
     let _ = fs::write(paths::pid_file(), format!("{}\n", std::process::id()));
+    let _ = ipc::drain_commands(&paths::cmds_dir());
     let init_config_mtime = paths::file_mtime_nanos(&paths::config_file());
     let init_state_mtime = paths::file_mtime_nanos(&paths::state_file());
 

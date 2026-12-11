@@ -137,6 +137,16 @@ function saveConfig(next) {
   return merged;
 }
 
+function clearPendingCmds() {
+  try {
+    for (const name of readdirSync(CMDS_DIR)) {
+      if (name.startsWith('cmd-') && name.endsWith('.json')) {
+        try { rmSync(join(CMDS_DIR, name), { force: true }); } catch {}
+      }
+    }
+  } catch {}
+}
+
 function sendPetCmd(payload) {
   mkdirSync(CMDS_DIR, { recursive: true, mode: 0o700 });
   const name = `cmd-${Date.now()}-${randomBytes(4).toString('hex')}.json`;
@@ -183,6 +193,7 @@ function startPetProcess() {
     };
   }
   spawningUntil = Date.now() + 2500;
+  clearPendingCmds();
   touchHeartbeat();
   const child = spawn(appBin, [], {
     detached: true,
@@ -202,20 +213,25 @@ function startPetProcess() {
 function stopPetProcessSync() {
   spawningUntil = 0;
   const pid = getRunningPid();
-  if (!pid) return;
-  try { sendPetCmd({ action: 'quit' }); } catch {}
-  try { process.kill(pid, 'SIGTERM'); } catch {}
-  try { rmSync(PID_FILE, { force: true }); } catch {}
+  if (pid) {
+    try { process.kill(pid, 'SIGTERM'); } catch {}
+    try { rmSync(PID_FILE, { force: true }); } catch {}
+  }
+  clearPendingCmds();
 }
 
 function stopPetProcess() {
   spawningUntil = 0;
   const pid = getRunningPid();
-  if (!pid) return { running: false };
+  if (!pid) {
+    clearPendingCmds();
+    return { running: false };
+  }
   try { sendPetCmd({ action: 'quit' }); } catch {}
   setTimeout(() => {
     try { process.kill(pid, 'SIGTERM'); } catch {}
     try { rmSync(PID_FILE, { force: true }); } catch {}
+    clearPendingCmds();
   }, 250);
   return { running: false };
 }

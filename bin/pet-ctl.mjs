@@ -53,6 +53,16 @@ function getRunningPid() {
   }
 }
 
+function clearPendingCmds() {
+  try {
+    for (const name of readdirSync(CMDS_DIR)) {
+      if (name.startsWith('cmd-') && name.endsWith('.json')) {
+        try { rmSync(join(CMDS_DIR, name), { force: true }); } catch {}
+      }
+    }
+  } catch {}
+}
+
 function sendCmd(obj) {
   mkdirSync(CMDS_DIR, { recursive: true, mode: 0o700 });
   const name = `cmd-${Date.now()}-${randomBytes(4).toString('hex')}.json`;
@@ -77,6 +87,7 @@ if (isMain) {
         console.error('Agy Pet binary not found for this platform. Run: cd tauri-pet && cargo build --release');
         process.exit(1);
       }
+      clearPendingCmds();
       const child = spawn(bin, [], { detached: true, stdio: 'ignore' });
       child.unref();
       console.log(`Started Agy Pet (PID ${child.pid}).`);
@@ -90,6 +101,7 @@ if (isMain) {
       setTimeout(() => {
         try { process.kill(pid, 'SIGTERM'); } catch {}
         try { rmSync(PID_FILE, { force: true }); } catch {}
+        clearPendingCmds();
       }, 250);
       console.log('Stopped Agy Pet.');
     }
